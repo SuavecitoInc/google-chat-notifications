@@ -38,6 +38,7 @@ A TypeScript and Express service that receives webhook events from Netlify, Sent
    SENTRY_CLIENT_SECRET=replace-with-sentry-integration-secret
    MONGODB_SECRET=replace-with-mongodb-webhook-secret
    NETSUITE_SECRET=replace-with-netsuite-webhook-secret
+   INTRANET_SECRET=replace-with-intranet-webhook-secret
 
    # Optional values used by example controllers
    EXAMPLE_SPACE=spaces/your-space-id
@@ -78,6 +79,7 @@ A TypeScript and Express service that receives webhook events from Netlify, Sent
 | `POST` | `/v1/webhook/:space/sentry`   | SHA-256 HMAC in `sentry-hook-signature` | Sends a Sentry notification to the specified Google Chat space.          |
 | `POST` | `/v1/webhook/:space/mongodb`  | SHA-1 HMAC in `x-mms-signature`         | Sends a MongoDB notification to the specified Google Chat space.         |
 | `POST` | `/v1/webhook/:space/netsuite` | SHA-256 HMAC in `x-chat-signature`      | Sends a NetSuite alert to the specified Google Chat space.               |
+| `POST` | `/v1/webhook/:space/intranet` | SHA-256 HMAC in `x-intranet-signature`  | Sends a Suavenet intranet alert to the specified Google Chat space.      |
 
 Replace `:space` with the Google Chat space ID, without the `spaces/` prefix. For example: `/v1/webhook/AAAA123/netsuite` posts to `spaces/AAAA123`.
 
@@ -91,6 +93,7 @@ Each provider endpoint verifies the raw request body before the controller proce
 | Sentry   | `sentry-hook-signature` | SHA-256 HMAC encoded as hexadecimal using `SENTRY_CLIENT_SECRET`.  |
 | MongoDB  | `x-mms-signature`       | SHA-1 HMAC encoded as Base64 using `MONGODB_SECRET`.               |
 | NetSuite | `x-chat-signature`      | SHA-256 HMAC encoded as hexadecimal using `NETSUITE_SECRET`.       |
+| Intranet | `x-intranet-signature`  | SHA-256 HMAC encoded as hexadecimal using `INTRANET_SECRET`.       |
 
 Requests that fail verification receive `403 Forbidden`. Make sure the provider signs the exact raw JSON body sent to the service.
 
@@ -287,6 +290,27 @@ export const onAction: EntryPoints.WorkflowAction.onAction = (context) => {
   // No return needed — this action has no Return Type configured on the deployment
 };
 ```
+
+## Intranet Alert Payload
+
+The Suavenet intranet posts through `/v1/webhook/:space/intranet`. Sign the exact JSON body with `INTRANET_SECRET` (SHA-256 HMAC, hexadecimal) and send it in `x-intranet-signature`. If `INTRANET_SECRET` is not set the endpoint answers `503`. The body must include a `timestamp` within 5 minutes of the server clock, otherwise the request is rejected with `403` so a captured request cannot be replayed.
+
+```json
+{
+  "source": "intranet",
+  "kind": "it-request",
+  "title": "New IT request: Printer is offline",
+  "subtitle": "IT support",
+  "message": "The warehouse printer shows offline since this morning.",
+  "severity": "warning",
+  "url": "https://intranet.example.com/admin/collections/it-requests/12",
+  "buttonText": "Open in admin",
+  "fields": [{ "label": "From", "value": "Rae Staff (Warehouse)" }],
+  "timestamp": "2026-12-18T12:00:00.000Z"
+}
+```
+
+Required fields are `kind`, `title` and `timestamp`. `severity` is `info` (default), `success`, `warning` or `error`. Lengths are capped (title 200, message 2000, 20 fields). Invalid payloads receive `400 Bad Request`; failures posting to Google Chat receive `502 Bad Gateway`.
 
 ## Google Chat Commands
 

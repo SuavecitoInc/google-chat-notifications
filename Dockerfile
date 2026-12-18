@@ -1,4 +1,4 @@
-FROM --platform=linux/amd64 node:18-alpine
+FROM --platform=linux/amd64 node:24-alpine
 
 # Set the timezone
 RUN apk add --no-cache tzdata

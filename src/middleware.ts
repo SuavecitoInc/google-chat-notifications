@@ -98,6 +98,48 @@ export function verifyNetSuiteSignature(
   }
 }
 
+const REPLAY_WINDOW_MS = 5 * 60 * 1000;
+
+/**
+ * The intranet signs the exact JSON body (SHA-256 HMAC, hex) with INTRANET_SECRET and puts the digest in
+ * x-intranet-signature. The body must carry a timestamp within 5 minutes, so a captured request cannot
+ * be replayed later. A missing secret fails closed.
+ */
+export function verifyIntranetSignature(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  const secret = process.env.INTRANET_SECRET;
+  if (!secret) {
+    console.log('+++++++++++++++++ INTRANET_SECRET NOT SET +++++++++++++++++>');
+    return res
+      .status(503)
+      .json({ success: false, error: 'Intranet webhook is not configured' });
+  }
+
+  const signature = (req.get('x-intranet-signature') ?? '').toLowerCase();
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(req.rawBody ?? '', 'utf8')
+    .digest('hex');
+
+  const a = Buffer.from(signature);
+  const b = Buffer.from(expected);
+  const signed = a.length === b.length && crypto.timingSafeEqual(a, b);
+
+  const sentAt = Date.parse(req.body?.timestamp);
+  const fresh =
+    Number.isFinite(sentAt) && Math.abs(Date.now() - sentAt) <= REPLAY_WINDOW_MS;
+
+  if (signed && fresh) {
+    console.log('+++++++++++++++++ REQUEST VERIFIED +++++++++++++++++>');
+    return next();
+  }
+  console.log('+++++++++++++++++ ERROR - FORBIDDEN +++++++++++++++++>');
+  return res.status(403).json({ success: false, error: 'Forbidden' });
+}
+
 function verifyJWT(source: Source) {
   return (req: Request, res: Response, next: NextFunction) => {
     const { secret, key } = config[source];

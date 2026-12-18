@@ -10,6 +10,7 @@ declare global {
       SENTRY_CLIENT_SECRET: string;
       MONGODB_SECRET: string;
       NETSUITE_SECRET: string;
+      INTRANET_SECRET: string;
     }
   }
 }

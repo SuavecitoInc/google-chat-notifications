@@ -103,6 +103,7 @@ export const authenticatedChatMessage = async (req: Request, res: Response) => {
 
 // All other controllers
 export * from './netsuite.js';
+export * from './intranet.js';
 export * from './mongodb.js';
 export * from './netlify.js';
 export * from './sentry.js';

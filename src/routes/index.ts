@@ -4,6 +4,7 @@ import {
   verifyRequest,
   verifyChatRequest,
   verifyNetSuiteSignature,
+  verifyIntranetSignature,
 } from '../middleware.js';
 import {
   // helloFriend,
@@ -14,6 +15,7 @@ import {
   respond,
   sentryIssueNotification,
   netsuiteNotification,
+  intranetNotification,
   mongodbNotification,
   webhook,
 } from '../controllers/index.js';
@@ -66,6 +68,12 @@ const routes = (app: Express) => {
     '/webhook/:space/netsuite',
     verifyNetSuiteSignature,
     netsuiteNotification
+  );
+
+  apiV1Router.post(
+    '/webhook/:space/intranet',
+    verifyIntranetSignature,
+    intranetNotification
   );
 
   app.use('/v1', apiV1Router);
